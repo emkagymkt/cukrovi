@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <title>Vánoční Cukroví – Malovaná Pohádka (Styl Pocahontas)</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background: linear-gradient(180deg, #1b2430 0%, #2c1e2a 100%);
+      color: #f9efd9;
+      font-family: 'Georgia', 'Times New Roman', serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      user-select: none;
+      padding: 12px;
+    }
+    h1 {
+      font-size: 26px;
+      margin-bottom: 8px;
+      color: #f2c97d;
+      text-shadow: 0 2px 10px rgba(242, 201, 125, 0.35), 2px 2px 0 #1f1419;
+      letter-spacing: 2px;
+      font-style: italic;
+      text-align: center;
+    }
+    .hud {
+      width: 780px;
+      max-width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(48, 33, 38, 0.92);
+      border: 2px solid #c99a5b;
+      border-bottom: none;
+      padding: 8px 20px;
+      font-size: 16px;
+      font-weight: bold;
+      letter-spacing: 1px;
+      border-radius: 14px 14px 0 0;
+      box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.35);
+    }
+    .hud span {
+      margin-right: 16px;
+    }
+    .hearts {
+      color: #e05a65;
+      font-size: 22px;
+      letter-spacing: 4px;
+      text-shadow: 0 0 8px rgba(224, 90, 101, 0.4);
+    }
+    .game-wrapper {
+      position: relative;
+      border: 2px solid #c99a5b;
+      border-radius: 0 0 14px 14px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.75);
+      background: #2b1f27;
+      overflow: hidden;
+      max-width: 100%;
+    }
+    canvas {
+      display: block;
+      width: 780px;
+      height: 520px;
+      max-width: 100%;
+      height: auto;
+      cursor: pointer;
+    }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(29, 20, 26, 0.86);
+      backdrop-filter: blur(3px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 14px;
+    }
+    .overlay.active {
+      display: flex;
+    }
+    .overlay h2 {
+      font-size: 42px;
+      color: #f2c97d;
+      text-shadow: 0 3px 12px rgba(242, 201, 125, 0.35), 2px 2px 0 #140d10;
+      letter-spacing: 3px;
+      font-style: italic;
+    }
+    .overlay p {
+      font-size: 20px;
+      color: #f9efd9;
+    }
+    .overlay button {
+      background: linear-gradient(180deg, #d96b52 0%, #a84032 100%);
+      color: #fff6e6;
+      border: 2px solid #f2c97d;
+      border-radius: 26px;
+      font-family: inherit;
+      font-size: 18px;
+      font-weight: bold;
+      padding: 10px 30px;
+      cursor: pointer;
+      letter-spacing: 1px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+      margin-top: 8px;
+      transition: transform 0.15s ease;
+    }
+    .overlay button:hover {
+      transform: scale(1.04);
+      background: linear-gradient(180deg, #e87a60 0%, #bd4b3b 100%);
+    }
+    .controls {
+      margin-top: 10px;
+      font-size: 14px;
+      color: #d6c5b3;
+      font-style: italic;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>✦ Vánoční Továrna: Malovaná Pohádka ✦</h1>
+
+  <div class="hud">
+    <div>
+      <span>SKÓRE: <b id="score">0</b></span>
+      <span>LVL: <b id="level">1</b></span>
+      <span>HI: <b id="highscore">0</b></span>
+    </div>
+    <div class="hearts" id="lives">♥♥♥</div>
+  </div>
+
+  <div class="game-wrapper">
+    <canvas id="gameCanvas" width="780" height="520"></canvas>
+    <div class="overlay" id="gameOverScreen">
+      <h2>Konec pohádky</h2>
+      <p>Dosažené skóre: <b id="finalScore">0</b></p>
+      <p>Nejlepší skóre: <b id="finalHighScore">0</b></p>
+      <button id="restartBtn">HRÁT ZNOVU</button>
+    </div>
+  </div>
+
+  <div class="controls">
+    Ovládání myší: Klikni na cukroví na pásu → klikni na správnou krabici &nbsp;|&nbsp; Srdíčko na pásu: stačí na něj kliknout!
+  </div>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const scoreEl = document.getElementById('score');
+    const levelEl = document.getElementById('level');
+    const highScoreEl = document.getElementById('highscore');
+    const livesEl = document.getElementById('lives');
+    const gameOverScreen = document.getElementById('gameOverScreen');
+    const finalScoreEl = document.getElementById('finalScore');
+    const finalHighScoreEl = document.getElementById('finalHighScore');
+    const restartBtn = document.getElementById('restartBtn');
+
+    const W = canvas.width;
+    const H = canvas.height;
+    const OUTLINE = '#4a3128'; // Jemný hnědý malířský obrys místo tvrdé černé
+
+    // 5 druhů cukroví
+    const COOKIE_TYPES = [
+      { id: 'linecke', name: 'LINECKÉ' },
+      { id: 'hnizdo',  name: 'VOSÍ HNÍZDO' },
+      { id: 'rohlik',  name: 'ROHLÍČEK' },
+      { id: 'pernik',  name: 'PERNÍČEK' },
+      { id: 'susenka', name: 'SUŠENKA' }
+    ];
+
+    const BELT_Y = 236;
+    const BELT_H = 80;
+    const BOX_Y = 352;
+    const BOX_W = 136;
+    const BOX_H = 142;
+    const BOX_GAP = 16;
+    const BOX_START_X = (W - (5 * BOX_W + 4 * BOX_GAP)) / 2;
+
+    const boxes = COOKIE_TYPES.map((t, i) => ({
+      ...t,
+      x: BOX_START_X + i * (BOX_W + BOX_GAP),
+      y: BOX_Y,
+      w: BOX_W,
+      h: BOX_H,
+      count: 0,
+      glow: 0,
+      flashTimer: 0,
+      flashColor: '#7fa87f'
+    }));
+
+    // Herní stav
+    let score = 0;
+    let level = 1;
+    let lives = 3;
+    const MAX_LIVES = 3;
+    let highScore = Number(localStorage.getItem('cukrovi_pocahontas_hi')) || 0;
+    let gameOver = false;
+    let time = 0;
+    let lastTime = 0;
+    let spawnTimer = 0.8;
+    let beltOffset = 0;
+    let shakeTimer = 0;
+    let sortedCount = 0;
+
+    let items = [];
+    let selectedItemId = null;
+    let nextItemId = 1;
+    let particles = [];
+    let floatingTexts = [];
+
+    // Poletující listy / kouzelné částečky ve větru (inspirováno Pocahontas)
+    const windLeaves = Array.from({ length: 18 }, (_, i) => ({
+      x: Math.random() * W,
+      y: Math.random() * 235,
+      vx: 32 + Math.random() * 38,
+      vy: Math.sin(i) * 8,
+      phase: Math.random() * Math.PI * 2,
+      size: 4 + Math.random() * 4,
+      color: ['#e07a5f', '#f2cc8f', '#d9534f', '#9b6a82', '#ffd97d'][i % 5]
+    }));
+
+    function updateHUD() {
+      scoreEl.textContent = score;
+      levelEl.textContent = level;
+      highScoreEl.textContent = highScore;
+      livesEl.textContent = '♥'.repeat(Math.max(0, lives)) + '♡'.repeat(Math.max(0, MAX_LIVES - lives));
+    }
+
+    function saveHighScore() {
+      if (score > highScore) {
+        highScore = score;
+        localStorage.setItem('cukrovi_pocahontas_hi', highScore);
+      }
+    }
+
+    function spawnItem() {
+      const heartChance = lives < MAX_LIVES ? 0.16 : 0.05;
+      const isHeart = Math.random() < heartChance;
+      const typeObj = isHeart
+        ? { id: 'heart', name: 'ŽIVOT' }
+        : COOKIE_TYPES[Math.floor(Math.random() * COOKIE_TYPES.length)];
+
+      items.push({
+        id: nextItemId++,
+        type: typeObj.id,
+        x: -40,
+        y: BELT_Y + BELT_H / 2 + (Math.random() - 0.5) * 6,
+        errorTimer: 0,
+        phase: Math.random() * Math.PI * 2,
+        variant: Math.floor(Math.random() * 3)
+      });
+    }
+
+    function addParticles(x, y, color, count = 14) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 35 + Math.random() * 95;
+        particles.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 35,
+          life: 0.55 + Math.random() * 0.35,
+          maxLife: 0.9,
+          color,
+          r: 3 + Math.random() * 3.5
+        });
+      }
+    }
+
+    function addFloatingText(x, y, text, color) {
+      floatingTexts.push({ x, y, text, color, life: 1.0 });
+    }
+
+    function loseLife(reasonText, x = W - 60, y = BELT_Y) {
+      lives--;
+      shakeTimer = 0.22;
+      addFloatingText(x, y, reasonText, '#e05a65');
+      updateHUD();
+      if (lives <= 0) {
+        gameOver = true;
+        selectedItemId = null;
+        saveHighScore();
+        updateHUD();
+        finalScoreEl.textContent = score;
+        finalHighScoreEl.textContent = highScore;
+        gameOverScreen.classList.add('active');
+      }
+    }
+
+    function restartGame() {
+      score = 0;
+      level = 1;
+      lives = MAX_LIVES;
+      sortedCount = 0;
+      gameOver = false;
+      selectedItemId = null;
+      items = [];
+      particles = [];
+      floatingTexts = [];
+      spawnTimer = 0.6;
+      boxes.forEach(b => { b.count = 0; b.flashTimer = 0; b.glow = 0; });
+      gameOverScreen.classList.remove('active');
+      updateHUD();
+    }
+
+    restartBtn.addEventListener('click', restartGame);
+
+    canvas.addEventListener('mousedown', (e) => {
+      if (gameOver) return;
+      const rect = canvas.getBoundingClientRect();
+      const mx = (e.clientX - rect.left) * (W / rect.width);
+      const my = (e.clientY - rect.top) * (H / rect.height);
+
+      // 1. Kliknutí na položku na pásu
+      for (let i = items.length - 1; i >= 0; i--) {
+        const it = items[i];
+        if (Math.abs(mx - it.x) <= 34 && Math.abs(my - it.y) <= 34) {
+          if (it.type === 'heart') {
+            if (lives < MAX_LIVES) {
+              lives++;
+              addFloatingText(it.x, it.y - 24, '+1 ŽIVOT', '#ff99a1');
+            } else {
+              score += 50;
+              addFloatingText(it.x, it.y - 24, '+50 BONUS', '#f2c97d');
+            }
+            addParticles(it.x, it.y, '#ff99a1', 16);
+            items.splice(i, 1);
+            saveHighScore();
+            updateHUD();
+            return;
+          } else {
+            selectedItemId = it.id;
+            return;
+          }
+        }
+      }
+
+      // 2. Kliknutí na krabici
+      if (selectedItemId !== null) {
+        for (const box of boxes) {
+          if (mx >= box.x && mx <= box.x + box.w && my >= box.y && my <= box.y + box.h) {
+            const idx = items.findIndex(it => it.id === selectedItemId);
+            if (idx !== -1) {
+              const it = items[idx];
+              if (it.type === box.id) {
+                box.count++;
+                box.glow = 1.0;
+                box.flashTimer = 0.35;
+                box.flashColor = '#8cb382';
+                const gained = 10 * level;
+                score += gained;
+                sortedCount++;
+                level = 1 + Math.floor(sortedCount / 10);
+                addParticles(box.x + box.w / 2, box.y + 30, '#f2c97d', 16);
+                addFloatingText(box.x + box.w / 2, box.y - 10, `+${gained}`, '#f2c97d');
+                items.splice(idx, 1);
+                selectedItemId = null;
+                saveHighScore();
+                updateHUD();
+              } else {
+                it.errorTimer = 0.45;
+                box.flashTimer = 0.3;
+                box.flashColor = '#d4636c';
+                addFloatingText(it.x, it.y - 26, 'ŠPATNĚ', '#ff99a1');
+                selectedItemId = null;
+              }
+            } else {
+              selectedItemId = null;
+            }
+            return;
+          }
+        }
+      }
+    });
+
+    function update(dt) {
+      time += dt;
+      if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
+
+      // Pohyb listů ve větru
+      windLeaves.forEach(l => {
+        l.x += l.vx * dt;
+        l.y += Math.sin(time * 2 + l.phase) * 18 * dt;
+        if (l.x > W + 20) {
+          l.x = -20;
+          l.y = 20 + Math.random() * 190;
+        }
+      });
+
+      const beltSpeed = 52 + (level - 1) * 14;
+      if (!gameOver) {
+        beltOffset = (beltOffset + beltSpeed * dt) % 52;
+
+        spawnTimer -= dt;
+        if (spawnTimer <= 0) {
+          spawnItem();
+          const minDelay = Math.max(1.1, 2.35 - (level - 1) * 0.16);
+          spawnTimer = minDelay + Math.random() * 0.6;
+        }
+
+        for (let i = items.length - 1; i >= 0; i--) {
+          const it = items[i];
+          it.x += beltSpeed * dt;
+          if (it.errorTimer > 0) it.errorTimer = Math.max(0, it.errorTimer - dt);
+
+          if (it.x > W + 30) {
+            if (it.id === selectedItemId) selectedItemId = null;
+            if (it.type !== 'heart') {
+              loseLife('-1 ŽIVOT', W - 75, BELT_Y + 6);
+            }
+            items.splice(i, 1);
+          }
+        }
+      }
+
+      boxes.forEach(b => {
+        if (b.flashTimer > 0) b.flashTimer = Math.max(0, b.flashTimer - dt);
+        if (b.glow > 0) b.glow = Math.max(0, b.glow - dt * 2.5);
+      });
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 110 * dt;
+        p.life -= dt;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y -= 28 * dt;
+        ft.life -= dt;
+        if (ft.life <= 0) floatingTexts.splice(i, 1);
+      }
+    }
+
+    function drawRoundRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
+
+    // --- MALÍŘSKÉ POZADÍ VE STYLU POCAHONTAS (90. LÉTA, AKVAREL A ZÁPAD SLUNCE) ---
+    function drawBackground() {
+      // Teplá malovaná obloha (tyrkysová -> růžová -> zlatá)
+      const sky = ctx.createLinearGradient(0, 0, 0, 220);
+      sky.addColorStop(0, '#2a4d69');
+      sky.addColorStop(0.4, '#6b5b7b');
+      sky.addColorStop(0.75, '#d97b66');
+      sky.addColorStop(1, '#f4c77b');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, W, 236);
+
+      // Zářící slunce na obzoru
+      const sunGrad = ctx.createRadialGradient(390, 155, 10, 390, 155, 125);
+      sunGrad.addColorStop(0, 'rgba(255, 244, 200, 0.92)');
+      sunGrad.addColorStop(0.45, 'rgba(244, 199, 123, 0.45)');
+      sunGrad.addColorStop(1, 'rgba(244, 199, 123, 0)');
+      ctx.fillStyle = sunGrad;
+      ctx.fillRect(200, 0, 380, 236);
+
+      // Vzdálené malované hory / kopce
+      ctx.fillStyle = 'rgba(72, 61, 89, 0.55)';
+      ctx.beginPath();
+      ctx.moveTo(0, 180);
+      ctx.quadraticCurveTo(160, 75, 340, 145);
+      ctx.quadraticCurveTo(540, 60, W, 150);
+      ctx.lineTo(W, 236);
+      ctx.lineTo(0, 236);
+      ctx.closePath();
+      ctx.fill();
+
+      // Blízké kopce v teplém purpurovo-hnědém tónu
+      ctx.fillStyle = 'rgba(110, 66, 72, 0.65)';
+      ctx.beginPath();
+      ctx.moveTo(0, 190);
+      ctx.quadraticCurveTo(220, 110, 440, 175);
+      ctx.quadraticCurveTo(640, 120, W, 185);
+      ctx.lineTo(W, 236);
+      ctx.lineTo(0, 236);
+      ctx.closePath();
+      ctx.fill();
+
+      // Stilizovaná obří lízátka jako pohádkové stromy na obzoru
+      drawPaintedLollipop(110, 112, 32, '#c85a64', '#f4d3a1');
+      drawPaintedLollipop(665, 108, 34, '#5a8c85', '#f2e2b8');
+
+      // Tekoucí čokoládová řeka s odlesky slunce
+      const riverGrad = ctx.createLinearGradient(0, 168, 0, 236);
+      riverGrad.addColorStop(0, '#6e422f');
+      riverGrad.addColorStop(1, '#3b2119');
+      ctx.fillStyle = riverGrad;
+      ctx.fillRect(0, 168, W, 68);
+
+      // Jemné zlaté odlesky na vodě
+      ctx.strokeStyle = 'rgba(244, 199, 123, 0.45)';
+      ctx.lineWidth = 2.5;
+      for (let i = 0; i < 6; i++) {
+        const wy = 178 + i * 9;
+        const wx = 290 + Math.sin(time * 1.8 + i) * 24 + i * 8;
+        ctx.beginPath();
+        ctx.moveTo(wx, wy);
+        ctx.lineTo(wx + 95 - i * 10, wy);
+        ctx.stroke();
+      }
+
+      // Proudění větru a barevné listí
+      ctx.strokeStyle = 'rgba(255, 235, 195, 0.25)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        const sx = ((time * 90 + i * 280) % (W + 240)) - 120;
+        const sy = 55 + i * 38;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.bezierCurveTo(sx + 60, sy - 18, sx + 120, sy + 18, sx + 180, sy);
+        ctx.stroke();
+      }
+
+      windLeaves.forEach(l => {
+        ctx.save();
+        ctx.translate(l.x, l.y);
+        ctx.rotate(time * 2 + l.phase);
+        ctx.fillStyle = l.color;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, l.size, l.size * 0.45, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+
+      // Ladně animovaní pomocníci v dálce (malovaná silueta s teplým světlem)
+      drawPaintedHelper(195, 224, 0);
+      drawPaintedHelper(390, 224, 2.2);
+      drawPaintedHelper(585, 224, 4.1);
+
+      // Spodní část scény (teplý akvarelový mahagon)
+      const floorGrad = ctx.createLinearGradient(0, BELT_Y + BELT_H, 0, H);
+      floorGrad.addColorStop(0, '#3e2726');
+      floorGrad.addColorStop(1, '#231619');
+      ctx.fillStyle = floorGrad;
+      ctx.fillRect(0, BELT_Y + BELT_H, W, H - (BELT_Y + BELT_H));
+    }
+
+    function drawPaintedLollipop(x, y, r, c1, c2) {
+      ctx.save();
+      ctx.fillStyle = '#e8d5b5';
+      ctx.fillRect(x - 3, y, 6, 80);
+
+      const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, 4, x, y, r);
+      g.addColorStop(0, c2);
+      g.addColorStop(0.6, c1);
+      g.addColorStop(1, '#4a2530');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(255, 240, 210, 0.35)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, y, r * 0.65, 0, Math.PI * 1.4);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawPaintedHelper(x, y, phase) {
+      const sway = Math.sin(time * 2.2 + phase) * 5;
+      ctx.save();
+      ctx.translate(x, y);
+
+      // Měkká zlatá aura od zapadajícího slunce
+      const aura = ctx.createRadialGradient(0, -32, 4, 0, -32, 42);
+      aura.addColorStop(0, 'rgba(244, 199, 123, 0.35)');
+      aura.addColorStop(1, 'rgba(244, 199, 123, 0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, -32, 42, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Vlasy vlající ve větru
+      ctx.fillStyle = '#2d6a62';
+      ctx.beginPath();
+      ctx.moveTo(-10, -48);
+      ctx.quadraticCurveTo(18 + sway * 1.8, -56, 26 + sway * 2.2, -36);
+      ctx.quadraticCurveTo(10 + sway, -34, -8, -36);
+      ctx.closePath();
+      ctx.fill();
+
+      // Tělo (ladný tvar, bílo-krémové oblečení)
+      const bodyGrad = ctx.createLinearGradient(-14, -26, 14, 12);
+      bodyGrad.addColorStop(0, '#f4e3c1');
+      bodyGrad.addColorStop(1, '#c9a67c');
+      ctx.fillStyle = bodyGrad;
+      ctx.beginPath();
+      ctx.moveTo(-10, -24);
+      ctx.quadraticCurveTo(-18, -4, -14, 12);
+      ctx.lineTo(14, 12);
+      ctx.quadraticCurveTo(18, -4, 10, -24);
+      ctx.closePath();
+      ctx.fill();
+
+      // Hlava (teplý odstín)
+      ctx.fillStyle = '#d98a55';
+      ctx.beginPath();
+      ctx.arc(0, -38, 12, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Jemné kontury očí
+      ctx.fillStyle = '#3b2119';
+      ctx.beginPath();
+      ctx.arc(-4, -39, 1.5, 0, Math.PI * 2);
+      ctx.arc(4, -39, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function drawBelt() {
+      // Teplý dřevěný pás se zlatým lemem
+      const woodGrad = ctx.createLinearGradient(0, BELT_Y, 0, BELT_Y + BELT_H);
+      woodGrad.addColorStop(0, '#4f3328');
+      woodGrad.addColorStop(0.5, '#3b241d');
+      woodGrad.addColorStop(1, '#261613');
+      ctx.fillStyle = woodGrad;
+      ctx.fillRect(0, BELT_Y, W, BELT_H);
+
+      // Zlaté linky na okrajích pásu
+      ctx.fillStyle = '#c99a5b';
+      ctx.fillRect(0, BELT_Y - 3, W, 4);
+      ctx.fillRect(0, BELT_Y + BELT_H - 1, W, 4);
+
+      // Pohybující se jemné zářezy
+      ctx.strokeStyle = 'rgba(201, 154, 91, 0.28)';
+      ctx.lineWidth = 2;
+      for (let x = -52; x < W + 52; x += 52) {
+        const lx = x + beltOffset;
+        ctx.beginPath();
+        ctx.moveTo(lx, BELT_Y + 6);
+        ctx.lineTo(lx, BELT_Y + BELT_H - 6);
+        ctx.stroke();
+      }
+    }
+
+    // --- MALOVANÉ CUKROVÍ S JEMNÝM STÍNOVÁNÍM ---
+    function drawCookiePainted(type, cx, cy, scale = 1, variant = 0) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(scale, scale);
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 2;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+
+      // Jemný stín pod cukrovím
+      ctx.fillStyle = 'rgba(18, 10, 8, 0.32)';
+      ctx.beginPath();
+      ctx.ellipse(2, 16, 17, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (type === 'linecke') {
+        const g = ctx.createRadialGradient(-4, -4, 2, 0, 0, 20);
+        g.addColorStop(0, '#fae6be');
+        g.addColorStop(1, '#cfa46e');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const a = (i * Math.PI * 2) / 8;
+          ctx.arc(Math.cos(a) * 10, Math.sin(a) * 10, 9, 0, Math.PI * 2);
+        }
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(0, 0, 14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Marmeláda
+        const jam = ctx.createRadialGradient(-2, -2, 1, 0, 0, 9);
+        jam.addColorStop(0, '#ef6f6c');
+        jam.addColorStop(1, '#a82a2a');
+        ctx.fillStyle = jam;
+        ctx.beginPath();
+        ctx.arc(0, 0, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else if (type === 'hnizdo') {
+        // Piškot
+        const biscuit = ctx.createLinearGradient(-16, 8, 16, 16);
+        biscuit.addColorStop(0, '#f5d982');
+        biscuit.addColorStop(1, '#b88c3b');
+        ctx.fillStyle = biscuit;
+        ctx.beginPath();
+        ctx.ellipse(0, 12, 18, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Hnízdo
+        const cone = ctx.createLinearGradient(-12, -16, 12, 10);
+        cone.addColorStop(0, '#854e32');
+        cone.addColorStop(1, '#472515');
+        ctx.fillStyle = cone;
+        ctx.beginPath();
+        ctx.moveTo(-15, 10);
+        ctx.quadraticCurveTo(-12, -8, 0, -19);
+        ctx.quadraticCurveTo(12, -8, 15, 10);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else if (type === 'rohlik') {
+        const g = ctx.createLinearGradient(-15, -10, 15, 12);
+        g.addColorStop(0, '#fff9eb');
+        g.addColorStop(1, '#dbc29c');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(0, 0, 18, 0.25 * Math.PI, 0.75 * Math.PI);
+        ctx.quadraticCurveTo(-22, -6, -15, -14);
+        ctx.quadraticCurveTo(-10, -18, -8, -8);
+        ctx.quadraticCurveTo(0, 4, 8, -8);
+        ctx.quadraticCurveTo(10, -18, 15, -14);
+        ctx.quadraticCurveTo(22, -6, 12.7, 12.7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else if (type === 'pernik') {
+        const g = ctx.createLinearGradient(-12, -18, 12, 16);
+        g.addColorStop(0, '#b56d3c');
+        g.addColorStop(1, '#753f1e');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.ellipse(0, 2, 10, 12, 0, 0, Math.PI * 2);
+        ctx.ellipse(-12, -2, 7, 4, -0.3, 0, Math.PI * 2);
+        ctx.ellipse(12, -2, 7, 4, 0.3, 0, Math.PI * 2);
+        ctx.ellipse(-6, 14, 4, 7, 0.2, 0, Math.PI * 2);
+        ctx.ellipse(6, 14, 4, 7, -0.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(0, -12, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#fff6e6';
+        ctx.beginPath();
+        ctx.arc(-3.5, -14, 1.8, 0, Math.PI * 2);
+        ctx.arc(3.5, -14, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#e05a65';
+        ctx.beginPath();
+        ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#7fa87f';
+        ctx.beginPath();
+        ctx.arc(0, 6, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (type === 'susenka') {
+        const c1 = variant === 1 ? '#8a6044' : variant === 2 ? '#e6b86a' : '#d6a26f';
+        const c2 = variant === 1 ? '#4d3221' : variant === 2 ? '#9e6b32' : '#855834';
+        const g = ctx.createRadialGradient(-4, -4, 3, 0, 0, 18);
+        g.addColorStop(0, c1);
+        g.addColorStop(1, c2);
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(0, 0, 17, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#331f14';
+        [[-6,-6],[5,-7],[0,2],[-7,7],[7,6]].forEach(([dx, dy]) => {
+          ctx.beginPath();
+          ctx.arc(dx, dy, 3, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      } else if (type === 'heart') {
+        const pulse = 1 + Math.sin(time * 6) * 0.08;
+        ctx.scale(pulse, pulse);
+        const hg = ctx.createRadialGradient(-4, -6, 2, 0, 2, 20);
+        hg.addColorStop(0, '#ff8fa3');
+        hg.addColorStop(0.5, '#e05a65');
+        hg.addColorStop(1, '#8c232d');
+        ctx.fillStyle = hg;
+        ctx.beginPath();
+        ctx.moveTo(0, 16);
+        ctx.bezierCurveTo(-22, 2, -20, -18, 0, -6);
+        ctx.bezierCurveTo(20, -18, 22, 2, 0, 16);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    function drawBoxes() {
+      boxes.forEach(box => {
+        ctx.save();
+        if (box.glow > 0) {
+          ctx.shadowColor = '#f2c97d';
+          ctx.shadowBlur = 18 * box.glow;
+        }
+
+        const bg = ctx.createLinearGradient(box.x, box.y, box.x, box.y + box.h);
+        if (box.flashTimer > 0) {
+          bg.addColorStop(0, box.flashColor);
+          bg.addColorStop(1, '#3b241d');
+        } else {
+          bg.addColorStop(0, '#f4e3c1');
+          bg.addColorStop(1, '#c9ab81');
+        }
+        ctx.fillStyle = bg;
+        drawRoundRect(box.x, box.y, box.w, box.h, 14);
+        ctx.fill();
+
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#9c713c';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        // Horní ovál/rám pro cukroví
+        ctx.fillStyle = 'rgba(74, 49, 40, 0.14)';
+        drawRoundRect(box.x + 10, box.y + 10, box.w - 20, 74, 10);
+        ctx.fill();
+
+        drawCookiePainted(box.id, box.x + box.w / 2, box.y + 47, 1.15, 0);
+
+        ctx.fillStyle = '#3b241d';
+        ctx.font = 'bold 13px Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(box.name, box.x + box.w / 2, box.y + 105);
+
+        ctx.font = 'bold 20px Georgia, serif';
+        ctx.fillStyle = '#8c2d2d';
+        ctx.fillText(`× ${box.count}`, box.x + box.w / 2, box.y + 130);
+
+        ctx.restore();
+      });
+    }
+
+    function drawItems() {
+      items.forEach(it => {
+        const isSelected = it.id === selectedItemId;
+        const jiggle = it.errorTimer > 0 ? Math.sin(time * 55) * 5 : 0;
+        const bob = Math.sin(time * 3.5 + it.phase) * 2;
+        const ix = it.x + jiggle;
+        const iy = it.y + bob;
+
+        if (isSelected) {
+          const glow = ctx.createRadialGradient(ix, iy, 12, ix, iy, 36);
+          glow.addColorStop(0, 'rgba(242, 201, 125, 0.65)');
+          glow.addColorStop(1, 'rgba(242, 201, 125, 0)');
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(ix, iy, 36, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (it.errorTimer > 0) {
+          ctx.strokeStyle = 'rgba(224, 90, 101, 0.85)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(ix, iy, 30, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        drawCookiePainted(it.type, ix, iy, isSelected ? 1.18 : 1.05, it.variant);
+      });
+    }
+
+    function drawParticles() {
+      particles.forEach(p => {
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+    }
+
+    function drawFloatingTexts() {
+      ctx.font = 'italic bold 20px Georgia, serif';
+      ctx.textAlign = 'center';
+      floatingTexts.forEach(ft => {
+        ctx.globalAlpha = Math.max(0, ft.life);
+        ctx.fillStyle = 'rgba(25, 14, 14, 0.7)';
+        ctx.fillText(ft.text, ft.x + 1.5, ft.y + 1.5);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+      });
+      ctx.globalAlpha = 1;
+    }
+
+    function render() {
+      ctx.save();
+      if (shakeTimer > 0) {
+        ctx.translate((Math.random() - 0.5) * 7, (Math.random() - 0.5) * 7);
+      }
+
+      drawBackground();
+      drawBelt();
+      drawBoxes();
+      drawItems();
+      drawParticles();
+      drawFloatingTexts();
+
+      ctx.restore();
+    }
+
+    function loop(timestamp) {
+      if (!lastTime) lastTime = timestamp;
+      const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
+      lastTime = timestamp;
+
+      update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    updateHUD();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
